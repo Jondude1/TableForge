@@ -248,8 +248,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Lets the DM edit a generated card before saving it. */
-    fun forgeEditCard(card: Card, title: String, body: String) = _forge.update { s ->
-        s.copy(cards = s.cards.map { if (it.key == card.key) it.copy(title = title, body = body) else it }, saved = s.saved - card.key)
+    fun forgeEditCard(card: Card, title: String, body: String, tags: String) = _forge.update { s ->
+        s.copy(cards = s.cards.map { if (it.key == card.key) it.copy(title = title, body = body, tags = tags) else it }, saved = s.saved - card.key)
+    }
+
+    /**
+     * Saves something the DM wrote out in full in the Forge — no generation
+     * step at all. Lands in Ideas marked as their own, in the same store and
+     * shape as a saved generated card.
+     */
+    fun forgeSaveManual(type: IdeaType, title: String, body: String, tags: String) = viewModelScope.launch {
+        db.ideas().upsert(
+            Idea(
+                campaignId = campaignId.value, type = type.name,
+                title = title.trim(), body = body.trim(), tags = tags.trim(), isOwn = true,
+            ),
+        )
+        toast("Saved to Ideas")
     }
 
     /** Regenerates everything except the cards the DM pinned with "keep". */
@@ -347,6 +362,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun storyClearOne(card: Card) = _story.update { s -> s.copy(cards = s.cards.filterNot { it.key == card.key }) }
+
+    /** Lets the DM edit a suggested beat before adding it to the outline or saving it as an idea. */
+    fun storyEditCard(card: Card, title: String, body: String, tags: String) = _story.update { s ->
+        s.copy(cards = s.cards.map { if (it.key == card.key) it.copy(title = title, body = body, tags = tags) else it }, saved = s.saved - card.key)
+    }
 
     fun storyClear() {
         _story.value = SuggestionState()

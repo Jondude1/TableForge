@@ -71,6 +71,7 @@ fun StoryScreen(vm: AppViewModel, wide: Boolean) {
     val anchor by vm.gapAnchor.collectAsStateWithLifecycle()
     var steer by rememberSaveable { mutableStateOf("") }
     var editingBeat by remember { mutableStateOf<PlotBeat?>(null) }
+    var editingCard by remember { mutableStateOf<com.jondude.tableforge.ai.Card?>(null) }
     var editingPlot by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<PlotBeat?>(null) }
     var pane by rememberSaveable { mutableIntStateOf(0) }
@@ -180,6 +181,7 @@ fun StoryScreen(vm: AppViewModel, wide: Boolean) {
                         onSave = { vm.storySaveAsIdea(card) },
                         onReroll = null,
                         onDiscard = { vm.storyClearOne(card) },
+                        onEdit = { editingCard = card },
                         extraAction = {
                             Button(onClick = { vm.storyAccept(card) }) {
                                 Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add")
@@ -225,6 +227,21 @@ fun StoryScreen(vm: AppViewModel, wide: Boolean) {
     }
 
     editingBeat?.let { b -> BeatDialog(b, onDismiss = { editingBeat = null }, onSave = { vm.saveBeat(it); editingBeat = null }) }
+    editingCard?.let { c ->
+        var title by remember(c.key) { mutableStateOf(c.title) }
+        var body by remember(c.key) { mutableStateOf(c.body) }
+        var tags by remember(c.key) { mutableStateOf(c.tags) }
+        FormDialog(
+            title = "Edit suggestion",
+            onDismiss = { editingCard = null },
+            onSave = { vm.storyEditCard(c, title.trim(), body.trim(), tags.trim()); editingCard = null },
+            saveEnabled = title.isNotBlank(),
+        ) {
+            Field(title, { title = it }, "Title")
+            Field(body, { body = it }, "Details", singleLine = false, minLines = 8)
+            Field(tags, { tags = it }, "Tags (comma separated)")
+        }
+    }
     if (editingPlot) campaign?.let { c ->
         PlotDialog(c, onDismiss = { editingPlot = false }, onSave = { vm.updateCampaign(it); editingPlot = false })
     }

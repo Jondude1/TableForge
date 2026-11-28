@@ -4,7 +4,7 @@ Session prep for Dungeon Masters, built for an Android tablet (laid out for the 
 
 ## What's in v1
 
-- **Forge** — generate NPCs, events, locations, dungeon rooms, magic items and story beats. Say what you're after, tap vibe chips, pin the ones you like and regenerate the rest, or reroll a single card. Save keepers to Ideas.
+- **Forge** — generate NPCs, events, locations, dungeon rooms, magic items and story beats. Say what you're after, tap vibe chips, pin the ones you like and regenerate the rest, or reroll a single card. Edit any card (title, details, tags) before saving, or switch to **Write my own** and type one out in full — no generation, no AI — and save it to Ideas exactly as written, marked as your own. Everything the app can generate can also be created and edited by hand: tables, story beats (including editing a suggestion before adding it), ideas, concept-map nodes and links, maps and their features, party items, and monsters.
 - **Story** — write the overall plot, build an outline of beats grouped by act, mark beats Planned / In play / Done, get "what happens next" suggestions, and tap **Fill gap** between any two beats to get bridging options that slot right in.
 - **Ideas** — everything saved from the Forge plus your own ideas. Search, filter, favorite, mark as used, and send an idea to the outline, the concept map, or the party loot.
 - **Concepts** — a free-form idea map: add concepts, drag them around, link them and label the links ("secretly funds", "rivals").

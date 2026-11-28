@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import com.jondude.tableforge.OwnIdea
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkAdded
@@ -80,11 +81,30 @@ fun ForgeScreen(vm: AppViewModel, wide: Boolean) {
     val ownMode by vm.ownMode.collectAsStateWithLifecycle()
     val own by vm.own.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Card?>(null) }
+    // Fully manual mode: the DM writes the whole thing, no generation step.
+    var manualMode by rememberSaveable { mutableStateOf(false) }
+    var manualTitle by rememberSaveable { mutableStateOf("") }
+    var manualBody by rememberSaveable { mutableStateOf("") }
+    var manualTags by rememberSaveable { mutableStateOf("") }
+    // Arriving from Ideas ("Flesh out") turns own mode on — leave manual mode for it.
+    LaunchedEffect(ownMode) { if (ownMode) manualMode = false }
 
     val controls: @Composable () -> Unit = {
         ForgeControls(
             ownMode = ownMode,
             onOwnMode = vm::setOwnMode,
+            manualMode = manualMode,
+            onManualMode = { manualMode = it },
+            manualTitle = manualTitle,
+            onManualTitle = { manualTitle = it },
+            manualBody = manualBody,
+            onManualBody = { manualBody = it },
+            manualTags = manualTags,
+            onManualTags = { manualTags = it },
+            onManualSave = {
+                vm.forgeSaveManual(type, manualTitle, manualBody, manualTags)
+                manualTitle = ""; manualBody = ""; manualTags = ""
+            },
             own = own,
             onOwn = vm::updateOwn,
             type = type,
@@ -105,7 +125,13 @@ fun ForgeScreen(vm: AppViewModel, wide: Boolean) {
         Column(mod) {
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             state.error?.let { ErrorBanner(it) }
-            if (state.cards.isEmpty() && !state.loading) {
+            if (manualMode) {
+                EmptyState(
+                    Icons.Outlined.Edit,
+                    "Write your own ${type.singular}",
+                    "No generation and no AI — write it exactly as you want it, then Save. It lands in Ideas marked as your own, just like a saved generated card.",
+                )
+            } else if (state.cards.isEmpty() && !state.loading) {
                 if (ownMode) EmptyState(
                     Icons.Outlined.Edit,
                     "Flesh out your ${type.singular}",
@@ -146,14 +172,16 @@ fun ForgeScreen(vm: AppViewModel, wide: Boolean) {
     editing?.let { c ->
         var title by remember(c.key) { mutableStateOf(c.title) }
         var body by remember(c.key) { mutableStateOf(c.body) }
+        var tags by remember(c.key) { mutableStateOf(c.tags) }
         FormDialog(
             title = "Edit before saving",
             onDismiss = { editing = null },
-            onSave = { vm.forgeEditCard(c, title.trim(), body.trim()); editing = null },
+            onSave = { vm.forgeEditCard(c, title.trim(), body.trim(), tags.trim()); editing = null },
             saveEnabled = title.isNotBlank(),
         ) {
             Field(title, { title = it }, "Title")
             Field(body, { body = it }, "Details", singleLine = false, minLines = 8)
+            Field(tags, { tags = it }, "Tags (comma separated)")
             Text("Keep \"Label: text\" lines to get the tidy layout.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -178,6 +206,15 @@ fun ForgeScreen(vm: AppViewModel, wide: Boolean) {
 private fun ForgeControls(
     ownMode: Boolean,
     onOwnMode: (Boolean) -> Unit,
+    manualMode: Boolean,
+    onManualMode: (Boolean) -> Unit,
+    manualTitle: String,
+    onManualTitle: (String) -> Unit,
+    manualBody: String,
+    onManualBody: (String) -> Unit,
+    manualTags: String,
+    onManualTags: (String) -> Unit,
+    onManualSave: () -> Unit,
     own: OwnIdea,
     onOwn: (OwnIdea) -> Unit,
     type: IdeaType,
@@ -195,10 +232,12 @@ private fun ForgeControls(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("The Forge", style = MaterialTheme.typography.headlineSmall)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SegmentedButton(selected = !ownMode, onClick = { onOwnMode(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2),
+            SegmentedButton(selected = !ownMode && !manualMode, onClick = { onManualMode(false); onOwnMode(false) }, shape = SegmentedButtonDefaults.itemShape(0, 3),
                 icon = { Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp)) }) { Text("Brainstorm") }
-            SegmentedButton(selected = ownMode, onClick = { onOwnMode(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2),
-                icon = { Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp)) }) { Text("Flesh out mine") }
+            SegmentedButton(selected = ownMode && !manualMode, onClick = { onManualMode(false); onOwnMode(true) }, shape = SegmentedButtonDefaults.itemShape(1, 3),
+                icon = { Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp)) }) { Text("Flesh out mine") }
+            SegmentedButton(selected = manualMode, onClick = { onManualMode(true) }, shape = SegmentedButtonDefaults.itemShape(2, 3),
+                icon = { Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp)) }) { Text("Write my own") }
         }
         SectionLabel("What to make")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -211,7 +250,12 @@ private fun ForgeControls(
                 )
             }
         }
-        if (!ownMode) {
+        if (manualMode) {
+            Field(manualTitle, onManualTitle, "Title", placeholder = "Name your ${type.singular}")
+            Field(manualBody, onManualBody, "Details", singleLine = false, minLines = 8, placeholder = "Use \"Label: text\" lines if you like, e.g.\nWants: revenge")
+            Field(manualTags, onManualTags, "Tags (comma separated)")
+            Text("Written by you, saved exactly as written — no generation, no AI. You can still edit it later in Ideas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (!ownMode) {
             SectionLabel("How many")
             val counts = listOf(1, 3, 4, 6, 8)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -263,7 +307,17 @@ private fun ForgeControls(
                 }
             }
         }
-        Button(
+        if (manualMode) {
+            Button(
+                onClick = onManualSave,
+                enabled = manualTitle.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Icon(Icons.Outlined.BookmarkAdd, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Save to Ideas")
+            }
+        } else Button(
             onClick = onGenerate,
             enabled = !loading && (!ownMode || own.name.isNotBlank() || own.notes.isNotBlank()),
             modifier = Modifier.fillMaxWidth().height(52.dp),
